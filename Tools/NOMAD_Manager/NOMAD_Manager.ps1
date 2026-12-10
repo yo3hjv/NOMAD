@@ -51,10 +51,24 @@ $btnSync.Width = 115
 $btnSync.Enabled = $false
 $topPanel.Controls.Add($btnSync)
 
+$chkDtr = New-Object System.Windows.Forms.CheckBox
+$chkDtr.Text = "DTR"
+$chkDtr.Checked = $false
+$chkDtr.Location = New-Object System.Drawing.Point(464, 12)
+$chkDtr.AutoSize = $true
+$topPanel.Controls.Add($chkDtr)
+
+$chkRts = New-Object System.Windows.Forms.CheckBox
+$chkRts.Text = "RTS"
+$chkRts.Checked = $false
+$chkRts.Location = New-Object System.Drawing.Point(518, 12)
+$chkRts.AutoSize = $true
+$topPanel.Controls.Add($chkRts)
+
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Text = "Disconnected"
 $lblStatus.ForeColor = [System.Drawing.Color]::DarkRed
-$lblStatus.Location = New-Object System.Drawing.Point(466, 14)
+$lblStatus.Location = New-Object System.Drawing.Point(576, 14)
 $lblStatus.AutoSize = $true
 $topPanel.Controls.Add($lblStatus)
 
@@ -376,6 +390,13 @@ $timer.Add_Tick({
 $timer.Start()
 
 # --- Button Handlers ---
+$chkDtr.Add_CheckedChanged({
+    if ($script:port -and $script:port.IsOpen) { $script:port.DtrEnable = $chkDtr.Checked }
+})
+$chkRts.Add_CheckedChanged({
+    if ($script:port -and $script:port.IsOpen) { $script:port.RtsEnable = $chkRts.Checked }
+})
+
 $btnRefreshPorts.Add_Click({ Refresh-Ports })
 
 function Sync-AllSettings {
@@ -400,8 +421,9 @@ $btnConnect.Add_Click({
         if (-not $pName) { return }
         try {
             $sp = New-Object System.IO.Ports.SerialPort($pName, 115200)
-            $sp.DtrEnable = $true
-            $sp.RtsEnable = $true
+            $sp.Handshake = [System.IO.Ports.Handshake]::None
+            $sp.DtrEnable = $chkDtr.Checked
+            $sp.RtsEnable = $chkRts.Checked
             $sp.Open()
             $script:port = $sp
             $btnConnect.Text = "Disconnect"
