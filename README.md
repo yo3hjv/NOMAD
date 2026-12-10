@@ -1,6 +1,6 @@
 # NOMAD — Autonomous VARA-Compatible & Data2G TNC for LiNK-500MP
 
-**NOMAD** (`v4.0.1`) is a turnkey, standalone digital sound-modem firmware that combines **VARA-compatible HF**, **VARA-compatible FM**, and **Data2G (`MODE 2G`)** in a single hardware unit. Designed for the **Teensy RPR** board inside the **[LiNK-500MP](https://diy599.net/products/link500mp-tnc)** interface (for **Lab599 Discovery TX-500 / TX-500MP**, tested and compatible with **Mark 1** and **Mark 3**), it turns your interface into an autonomous TNC — with zero hardware modifications.
+**NOMAD**  is a turnkey, standalone digital sound-modem firmware that combines **VARA-compatible HF**, **VARA-compatible FM**, and **Data2G (`MODE 2G`)** in a single hardware unit. Designed for the **Teensy RPR** board inside the **[LiNK-500MP](https://diy599.net/products/link500mp-tnc)** interface (for **Lab599 Discovery TX-500 / TX-500MP**, tested and compatible with **Mark 1** and **Mark 3**), it turns your interface into an autonomous TNC — with zero hardware modifications.
 
 Want to build your own hardware? You can build a compatible Teensy RPR board using the open hardware design here: [HardLabs RobustRobby / TeensyRPR](https://www.hardlabs.io/boards/robustrobby--rpr-tnc--teensyrpr).
 
