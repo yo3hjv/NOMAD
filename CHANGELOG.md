@@ -5,6 +5,18 @@ All notable user-facing changes to the **NOMAD** firmware and release tools are 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.7] - 2026-12-11
+
+### Fixed
+- **VARA-Compatible HF L1 RX Stability (`RAM2` Memory Fix)**:
+  - Fixed a `24,576`-byte heap out-of-memory panic that could occur on Teensy 4.0 during active HF ARQ/BBS sessions when demodulating or triggering on L1 FSK frames, by moving the temporary FSK pilot phasor table into the pre-allocated DSP memory arena.
+
+## [4.0.6] - 2026-12-11
+
+### Improved
+- **Smart `BUSY` Squelch in `MODE 2G` (`DSP v0.2.5`)**:
+  - `MODE 2G` `BUSY` now distinguishes real signals (Data2G, VARA, SSB, CW) from steady HF band noise using spectral peak-to-average + preamble detection, preventing false `BUSY ON` lockups on quiet/steady upper HF bands.
+
 ## [4.0.5] - 2026-12-10
 
 ### Improved
