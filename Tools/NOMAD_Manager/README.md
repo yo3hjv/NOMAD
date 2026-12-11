@@ -24,8 +24,11 @@ A lightweight, **zero-dependency** graphical tool for **Windows 10 / 11**, **Lin
    - **Windows**: Double-click **`NOMAD_Manager.bat`**.
    - **Linux**: Run `chmod +x NOMAD_Manager_Linux.sh` once, then double-click or run `./NOMAD_Manager_Linux.sh`.
    - **macOS**: Run `chmod +x NOMAD_Manager_macOS.command` once, then double-click **`NOMAD_Manager_macOS.command`** in Finder.
-4. Select the NOMAD CLI serial port from the dropdown (keep `DTR` and `RTS` unchecked unless needed) and click **Connect** (`115200 baud`).
+4. Select the **native Teensy USB Serial** port from the dropdown (keep `DTR` and `RTS` unchecked unless needed) and click **Connect** (`115200 baud`).
+   - **Important**: Connect to the native **Teensy USB Serial** COM port — **not** to the two **Silicon Labs CP21xx** USB-to-UART ports (those are used by the LiNK-500MP CAT/PTT adapter).
    - The tool automatically queries your station settings (`Sync Settings`) and `BBS LIST` to populate all fields.
+
+   ![NOMAD COM Ports](NOMAD_Com_Ports.jpg)
 
 ### Tabs
 
