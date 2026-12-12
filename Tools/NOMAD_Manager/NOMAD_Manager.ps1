@@ -7,7 +7,7 @@ $script:rxBuffer = New-Object System.Text.StringBuilder
 
 # --- Main Form ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "NOMAD TNC Manager (v4.0.1)"
+$form.Text = "NOMAD TNC Manager (v4.0.8)"
 $form.Size = New-Object System.Drawing.Size(780, 580)
 $form.MinimumSize = New-Object System.Drawing.Size(740, 540)
 $form.StartPosition = "CenterScreen"
@@ -161,12 +161,12 @@ $numBcast = New-Object System.Windows.Forms.NumericUpDown; $numBcast.Location = 
 $btnSetBcast = New-Object System.Windows.Forms.Button; $btnSetBcast.Text = "Set"; $btnSetBcast.Location = New-Object System.Drawing.Point(194, 58); $btnSetBcast.Width = 55
 $btnTxBcast = New-Object System.Windows.Forms.Button; $btnTxBcast.Text = "TX Now"; $btnTxBcast.Location = New-Object System.Drawing.Point(256, 58); $btnTxBcast.Width = 75
 
-$l11 = New-Object System.Windows.Forms.Label; $l11.Text = "GAIN IN (0..15):"; $l11.Location = New-Object System.Drawing.Point(14, 98); $l11.AutoSize = $true
-$numGainIn = New-Object System.Windows.Forms.NumericUpDown; $numGainIn.Location = New-Object System.Drawing.Point(116, 95); $numGainIn.Width = 70; $numGainIn.Maximum = 15
+$l11 = New-Object System.Windows.Forms.Label; $l11.Text = "GAIN IN (0..20):"; $l11.Location = New-Object System.Drawing.Point(14, 98); $l11.AutoSize = $true
+$numGainIn = New-Object System.Windows.Forms.NumericUpDown; $numGainIn.Location = New-Object System.Drawing.Point(116, 95); $numGainIn.Width = 70; $numGainIn.Minimum = 0; $numGainIn.Maximum = 20; $numGainIn.Value = 7
 $btnSetGainIn = New-Object System.Windows.Forms.Button; $btnSetGainIn.Text = "Set"; $btnSetGainIn.Location = New-Object System.Drawing.Point(194, 94); $btnSetGainIn.Width = 55
 
-$l12 = New-Object System.Windows.Forms.Label; $l12.Text = "GAIN OUT (13..31):"; $l12.Location = New-Object System.Drawing.Point(14, 132); $l12.AutoSize = $true
-$numGainOut = New-Object System.Windows.Forms.NumericUpDown; $numGainOut.Location = New-Object System.Drawing.Point(116, 129); $numGainOut.Width = 70; $numGainOut.Minimum = 13; $numGainOut.Maximum = 31; $numGainOut.Value = 28
+$l12 = New-Object System.Windows.Forms.Label; $l12.Text = "GAIN OUT (0..20):"; $l12.Location = New-Object System.Drawing.Point(14, 132); $l12.AutoSize = $true
+$numGainOut = New-Object System.Windows.Forms.NumericUpDown; $numGainOut.Location = New-Object System.Drawing.Point(116, 129); $numGainOut.Width = 70; $numGainOut.Minimum = 0; $numGainOut.Maximum = 20; $numGainOut.Value = 3
 $btnSetGainOut = New-Object System.Windows.Forms.Button; $btnSetGainOut.Text = "Set"; $btnSetGainOut.Location = New-Object System.Drawing.Point(194, 128); $btnSetGainOut.Width = 55
 $btnSaveGain = New-Object System.Windows.Forms.Button; $btnSaveGain.Text = "Save Gains"; $btnSaveGain.Location = New-Object System.Drawing.Point(256, 94); $btnSaveGain.Size = New-Object System.Drawing.Size(75, 58)
 
@@ -234,10 +234,11 @@ $txtConsole.Font = New-Object System.Drawing.Font("Consolas", 9)
 
 $txtRawCmd = New-Object System.Windows.Forms.TextBox
 $txtRawCmd.Location = New-Object System.Drawing.Point(12, 412)
-$txtRawCmd.Width = 540
-$btnRawSend = New-Object System.Windows.Forms.Button; $btnRawSend.Text = "Send"; $btnRawSend.Location = New-Object System.Drawing.Point(560, 411); $btnRawSend.Width = 85
-$btnClearLog = New-Object System.Windows.Forms.Button; $btnClearLog.Text = "Clear"; $btnClearLog.Location = New-Object System.Drawing.Point(655, 411); $btnClearLog.Width = 90
-$tabConsole.Controls.AddRange(@($txtConsole, $txtRawCmd, $btnRawSend, $btnClearLog))
+$txtRawCmd.Width = 460
+$btnRawSend = New-Object System.Windows.Forms.Button; $btnRawSend.Text = "Send"; $btnRawSend.Location = New-Object System.Drawing.Point(480, 411); $btnRawSend.Width = 75
+$btnCopyLog = New-Object System.Windows.Forms.Button; $btnCopyLog.Text = "Copy All"; $btnCopyLog.Location = New-Object System.Drawing.Point(563, 411); $btnCopyLog.Width = 88
+$btnClearLog = New-Object System.Windows.Forms.Button; $btnClearLog.Text = "Clear"; $btnClearLog.Location = New-Object System.Drawing.Point(659, 411); $btnClearLog.Width = 86
+$tabConsole.Controls.AddRange(@($txtConsole, $txtRawCmd, $btnRawSend, $btnCopyLog, $btnClearLog))
 
 # ==============================================================================
 # SERIAL HELPERS & PARSERS
@@ -293,8 +294,8 @@ function Process-Line([string]$line) {
         else { $cmbBusy.Text = $b }
     }
     if ($line -match 'GAIN IN\s+(\d+)\s*/\s*OUT\s+(\d+)') {
-        $numGainIn.Value  = [Math]::Max(0, [Math]::Min(15, [int]$Matches[1]))
-        $numGainOut.Value = [Math]::Max(13, [Math]::Min(31, [int]$Matches[2]))
+        $numGainIn.Value  = [Math]::Max(0, [Math]::Min(20, [int]$Matches[1]))
+        $numGainOut.Value = [Math]::Max(0, [Math]::Min(20, [int]$Matches[2]))
     }
 
     # Parse individual CLI getter responses
@@ -325,8 +326,8 @@ function Process-Line([string]$line) {
         }
     }
     if ($line -match '^\[GAIN\]\s+IN\s+(\d+).*OUT\s+(\d+)') {
-        $numGainIn.Value  = [Math]::Max(0, [Math]::Min(15, [int]$Matches[1]))
-        $numGainOut.Value = [Math]::Max(13, [Math]::Min(31, [int]$Matches[2]))
+        $numGainIn.Value  = [Math]::Max(0, [Math]::Min(20, [int]$Matches[1]))
+        $numGainOut.Value = [Math]::Max(0, [Math]::Min(20, [int]$Matches[2]))
     }
 
     # Parse BBS LIST
@@ -519,6 +520,11 @@ $txtRawCmd.Add_KeyDown({
     if ($_.KeyCode -eq "Enter") {
         $_.SuppressKeyPress = $true
         $btnRawSend.PerformClick()
+    }
+})
+$btnCopyLog.Add_Click({
+    if ($txtConsole.TextLength -gt 0) {
+        [System.Windows.Forms.Clipboard]::SetText($txtConsole.Text)
     }
 })
 $btnClearLog.Add_Click({ $txtConsole.Clear() })

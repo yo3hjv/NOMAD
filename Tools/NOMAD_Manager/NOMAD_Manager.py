@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NOMAD TNC Manager (v4.0.5) — Cross-platform GUI for Linux & macOS (and Windows).
+NOMAD TNC Manager (v4.0.8) — Cross-platform GUI for Linux & macOS (and Windows).
 Uses pyserial if available, with a pure-stdlib termios/glob fallback on Linux/macOS.
 """
 
@@ -98,7 +98,7 @@ def list_serial_ports():
 class NomadManagerApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("NOMAD TNC Manager (v4.0.5)")
+        self.title("NOMAD TNC Manager (v4.0.8)")
         self.geometry("800x600")
         self.minsize(740, 540)
 
@@ -208,8 +208,8 @@ class NomadManagerApp(tk.Tk):
         g4.grid(row=1, column=1, sticky="nsew", padx=4, pady=4)
         self.var_beacon = tk.IntVar(value=10)
         self.var_bcast = tk.IntVar(value=15)
-        self.var_gain_in = tk.IntVar(value=4)
-        self.var_gain_out = tk.IntVar(value=28)
+        self.var_gain_in = tk.IntVar(value=7)
+        self.var_gain_out = tk.IntVar(value=3)
 
         ttk.Label(g4, text="BEACON (min):").grid(row=0, column=0, sticky="w")
         ttk.Spinbox(g4, from_=0, to=1440, textvariable=self.var_beacon, width=8).grid(row=0, column=1, padx=4, pady=2)
@@ -221,12 +221,12 @@ class NomadManagerApp(tk.Tk):
         ttk.Button(g4, text="Set", width=6, command=lambda: self.send_cli(f"BCAST INT {self.var_bcast.get()}")).grid(row=1, column=2)
         ttk.Button(g4, text="TX Now", width=8, command=lambda: self.send_cli("BCAST")).grid(row=1, column=3, padx=2)
 
-        ttk.Label(g4, text="GAIN IN (0..15):").grid(row=2, column=0, sticky="w")
-        ttk.Spinbox(g4, from_=0, to=15, textvariable=self.var_gain_in, width=8).grid(row=2, column=1, padx=4, pady=2)
+        ttk.Label(g4, text="GAIN IN (0..20):").grid(row=2, column=0, sticky="w")
+        ttk.Spinbox(g4, from_=0, to=20, textvariable=self.var_gain_in, width=8).grid(row=2, column=1, padx=4, pady=2)
         ttk.Button(g4, text="Set", width=6, command=lambda: self.send_cli(f"GAIN IN {self.var_gain_in.get()}")).grid(row=2, column=2)
 
-        ttk.Label(g4, text="GAIN OUT (13..31):").grid(row=3, column=0, sticky="w")
-        ttk.Spinbox(g4, from_=13, to=31, textvariable=self.var_gain_out, width=8).grid(row=3, column=1, padx=4, pady=2)
+        ttk.Label(g4, text="GAIN OUT (0..20):").grid(row=3, column=0, sticky="w")
+        ttk.Spinbox(g4, from_=0, to=20, textvariable=self.var_gain_out, width=8).grid(row=3, column=1, padx=4, pady=2)
         ttk.Button(g4, text="Set", width=6, command=lambda: self.send_cli(f"GAIN OUT {self.var_gain_out.get()}")).grid(row=3, column=2)
         ttk.Button(g4, text="Save Gains", command=lambda: self.send_cli("GAIN SAVE")).grid(row=2, column=3, rowspan=2, sticky="ns", padx=2, pady=2)
 
@@ -296,6 +296,7 @@ class NomadManagerApp(tk.Tk):
         ent.pack(side="left", fill="x", expand=True, padx=2)
         ent.bind("<Return>", lambda _e: self._send_raw())
         ttk.Button(bot, text="Send", command=self._send_raw).pack(side="left", padx=2)
+        ttk.Button(bot, text="Copy All", command=self._copy_console).pack(side="left", padx=2)
         ttk.Button(bot, text="Clear", command=self._clear_console).pack(side="left", padx=2)
 
     def _append_console(self, text: str):
@@ -303,6 +304,12 @@ class NomadManagerApp(tk.Tk):
         self.txt_console.insert("end", text)
         self.txt_console.see("end")
         self.txt_console.config(state="disabled")
+
+    def _copy_console(self):
+        txt = self.txt_console.get("1.0", "end-1c")
+        if txt:
+            self.clipboard_clear()
+            self.clipboard_append(txt)
 
     def _clear_console(self):
         self.txt_console.config(state="normal")
@@ -454,8 +461,8 @@ class NomadManagerApp(tk.Tk):
             else:
                 self.var_busy.set(m.group(1))
         if m := re.search(r"^\[GAIN\]\s+IN\s+(\d+).*OUT\s+(\d+)", line):
-            self.var_gain_in.set(max(0, min(15, int(m.group(1)))))
-            self.var_gain_out.set(max(13, min(31, int(m.group(2)))))
+            self.var_gain_in.set(max(0, min(20, int(m.group(1)))))
+            self.var_gain_out.set(max(0, min(20, int(m.group(2)))))
 
         if line.startswith("--- BBS Messages ---"):
             self.reading_bbs_list = True
