@@ -5,6 +5,17 @@ All notable user-facing changes to the **NOMAD** firmware and release tools are 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.8] - 2026-12-12
+
+### Changed
+- **Unified `BUSY` Gate Threshold (`HF` & `2G`)**:
+  - Both `MODE HF` and `MODE 2G` now evaluate the `BUSY` Gate against **RMS in dBFS**, so `BUSY` threshold settings (`NORM`, `TIGHT`, custom dBFS) behave consistently across modes.
+- **Intuitive `GAIN IN` / `GAIN OUT` (`0..20`) Scale**:
+  - `GAIN OUT` is now **`0..20` ascending (`0` = mute, `1..20` = louder)** instead of the inverted `13..31` hardware scale.
+  - `GAIN IN` is now **`0..20` (`0` = ADC mute for internal noise check, `1..20` = higher RX gain)**.
+- **NOMAD Manager (`v4.0.8`)**:
+  - Versioned `NOMAD_Manager.ps1` and `NOMAD_Manager.py` to `v4.0.8`, updated `GAIN IN` / `GAIN OUT` controls to `0..20`, and added a **`Copy All`** button in the **Console & Log** tab.
+
 ## [4.0.7] - 2026-12-11
 
 ### Fixed
