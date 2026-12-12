@@ -1,6 +1,13 @@
-# NOMAD CLI Commands Reference (`v4.0.4`)
+# NOMAD CLI Commands Reference (`v4.0.8`)
 
-Connect to the NOMAD CLI Virtual COM port at **115200 baud** (`New Line` / `\n` terminator).
+Connect to the NOMAD CLI Virtual COM port at **115200 baud** (`New Line` / `\n` terminator), or use **[NOMAD TNC Manager](Tools/NOMAD_Manager/README.md)** for a graphical interface.
+
+> [!TIP]
+> **Using NOMAD with VarAC?** The easiest way to configure everything below is via **[NOMAD TNC Manager](Tools/NOMAD_Manager/README.md)** (**Station & Settings** tab + `R` in **Console & Log**):
+> - **BBS & Timers**: set `BBS AUTO` (or `BBS OFF`) and `BEACON INT 0` / `BCAST INT 0` so standalone beacons don't fire when VarAC disconnects.
+> - **RX Level (`GAIN IN 0..20`)**: `0` mutes the ADC (~`-70 dBFS` internal noise check); on live band noise, tune `GAIN IN` (`1..20`) for `RMS -38..-30 dBFS` and `Peak < -12 dBFS` via `R`, then `GAIN SAVE`.
+> - **TX Level (`GAIN OUT 0..20`)**: `0` = mute, `1..20` = louder; tune for clean transceiver ALC, then `GAIN SAVE`.
+> - **`BUSY` Gate (`RMS dBFS`)**: both `HF` and `2G` use RMS dBFS — set `BUSY` `3–6 dB` above your band noise RMS (e.g. `BUSY TIGHT` at `-32 dBFS` when band noise is `-35 dBFS`).
 
 NOMAD organizes its console interface into two menus:
 - **`?`** — Displays the live station status banner (`MYCALL`, `GRID`, `MODE`, `USB`, `AUTOPING`, `UNATTENDED`, `BBS`, `Log`, `Timers`, `Audio` gains) followed by all **Operational & Station Settings** commands.
@@ -45,8 +52,8 @@ NOMAD organizes its console interface into two menus:
 
 | Command | Description |
 | :--- | :--- |
-| `GAIN IN <0..15>` | Set SGTL5000 `Line-In` RX gain (`0` = 3.12 Vp-p, `15` = 0.24 Vp-p; higher = more gain). |
-| `GAIN OUT <13..31>` | Set SGTL5000 `Line-Out` TX level (`13` = 3.16 Vp-p, `31` = 1.16 Vp-p; lower = louder). |
+| `GAIN IN <0..20>` | Set SGTL5000 `Line-In` RX gain (`0` = ADC mute for internal noise check, `1..20` = higher RX gain). |
+| `GAIN OUT <0..20>` | Set SGTL5000 `Line-Out` TX level (`0` = mute, `1..20` = louder TX output). |
 | `GAIN GET` \| `GAIN SAVE` | Display current RX/TX gain levels or save them to EEPROM. |
 | `NET` | Show USB RNDIS / Multi-COM interface and VARA-compatible TCP server status. |
 | `DBG [ON\|OFF]` | Toggle verbose PHY / PTT / ARQ debug logs on Serial. |

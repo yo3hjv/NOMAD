@@ -16,7 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NOMAD Manager (`v4.0.8`)**:
   - Versioned `NOMAD_Manager.ps1` and `NOMAD_Manager.py` to `v4.0.8`, updated `GAIN IN` / `GAIN OUT` controls to `0..20`, and added a **`Copy All`** button in the **Console & Log** tab.
 
-
 ## [4.0.7] - 2026-12-11
 
 ### Fixed
