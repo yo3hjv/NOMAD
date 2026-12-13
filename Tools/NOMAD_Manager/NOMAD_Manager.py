@@ -1,17 +1,88 @@
 #!/usr/bin/env python3
 """
-NOMAD TNC Manager (v4.0.8) — Cross-platform GUI for Linux & macOS (and Windows).
+NOMAD TNC Manager (v5.0.0-dev) — Cross-platform GUI + Serial MUX TCP Bridge.
 Uses pyserial if available, with a pure-stdlib termios/glob fallback on Linux/macOS.
 """
 
 import glob
 import os
 import re
+import socket
 import sys
 import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
+
+CH_MGMT = 0x00
+CH_CMD  = 0x01
+CH_DATA = 0x02
+CH_KISS = 0x03
+CH_CLI  = 0x04
+
+MGMT_HELLO     = 0x01
+MGMT_KEEPALIVE = 0x02
+MGMT_OFF       = 0x03
+MGMT_TCP_CONN  = 0x04
+MGMT_TCP_DISC  = 0x05
+MGMT_PONG      = 0x7F
+
+FLAG_SINGLE = 0x05
+FLAG_START  = 0x01
+FLAG_MORE   = 0x02
+FLAG_END    = 0x04
+MUX_MAX_PAY = 240
+PORT_TO_CH  = {8300: CH_CMD, 8301: CH_DATA, 8302: CH_KISS, 8100: CH_KISS}
+
+
+def crc8_calc(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if (crc & 0x80) else (crc << 1) & 0xFF
+    return crc
+
+
+def cobs_encode(data: bytes) -> bytes:
+    out = bytearray([0])
+    code_idx = 0
+    code = 1
+    for b in data:
+        if b == 0:
+            out[code_idx] = code
+            code_idx = len(out)
+            out.append(0)
+            code = 1
+        else:
+            out.append(b)
+            code += 1
+            if code == 0xFF:
+                out[code_idx] = code
+                code_idx = len(out)
+                out.append(0)
+                code = 1
+    out[code_idx] = code
+    return bytes(out)
+
+
+def cobs_decode(data: bytes):
+    out = bytearray()
+    idx = 0
+    n = len(data)
+    while idx < n:
+        code = data[idx]
+        if code == 0:
+            return None
+        idx += 1
+        for _ in range(1, code):
+            if idx >= n:
+                return None
+            out.append(data[idx])
+            idx += 1
+        if code < 0xFF and idx < n:
+            out.append(0)
+    return bytes(out)
 
 try:
     import serial
@@ -98,12 +169,19 @@ def list_serial_ports():
 class NomadManagerApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("NOMAD TNC Manager (v4.0.8)")
-        self.geometry("800x600")
-        self.minsize(740, 540)
+        self.title("NOMAD TNC Manager (v5.0.0-dev)")
+        self.geometry("840x600")
+        self.minsize(780, 540)
 
         self.port = None
         self.rx_buf = ""
+        self.cobs_buf = bytearray()
+        self.mux_active = False
+        self.mux_stop_ev = threading.Event()
+        self.mux_tx_lock = threading.Lock()
+        self.mux_tx_seq = [0] * 6
+        self.tcp_lock = threading.Lock()
+        self.tcp_clients = {}
         self.reading_bbs_list = False
         self.reading_bbs_msg = False
         self.bbs_msg_lines = []
@@ -121,11 +199,23 @@ class NomadManagerApp(tk.Tk):
         self.cmb_port = ttk.Combobox(top, state="readonly", width=22)
         self.cmb_port.pack(side="left", padx=4)
 
+        ttk.Label(top, text="Baud:").pack(side="left")
+        self.var_baud = tk.StringVar(value="115200")
+        self.cmb_baud = ttk.Combobox(
+            top,
+            textvariable=self.var_baud,
+            values=("9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600"),
+            width=8,
+        )
+        self.cmb_baud.pack(side="left", padx=4)
+
         ttk.Button(top, text="Refresh", command=self.refresh_ports).pack(side="left", padx=2)
         self.btn_connect = ttk.Button(top, text="Connect", command=self.toggle_connect)
         self.btn_connect.pack(side="left", padx=2)
         self.btn_sync = ttk.Button(top, text="Sync Settings", command=self.sync_all, state="disabled")
         self.btn_sync.pack(side="left", padx=2)
+        self.btn_mux = ttk.Button(top, text="MUX Bridge", command=self.toggle_mux_bridge, state="disabled")
+        self.btn_mux.pack(side="left", padx=2)
 
         self.var_dtr = tk.BooleanVar(value=False)
         self.var_rts = tk.BooleanVar(value=False)
@@ -177,9 +267,9 @@ class NomadManagerApp(tk.Tk):
         ttk.Combobox(g2, textvariable=self.var_modem, values=["HF", "FM", "2G"], state="readonly", width=14).grid(row=0, column=1, padx=4, pady=2)
         ttk.Button(g2, text="Apply", command=lambda: self._send_if(self.var_modem.get(), "MODE")).grid(row=0, column=2)
 
-        ttk.Label(g2, text="USB Mode:").grid(row=1, column=0, sticky="w")
+        ttk.Label(g2, text="Transport:").grid(row=1, column=0, sticky="w")
         self.var_usb = tk.StringVar()
-        ttk.Combobox(g2, textvariable=self.var_usb, values=["RNDIS", "MULTICOM"], state="readonly", width=14).grid(row=1, column=1, padx=4, pady=2)
+        ttk.Combobox(g2, textvariable=self.var_usb, values=["RNDIS", "MULTICOM", "MUX"], state="readonly", width=14).grid(row=1, column=1, padx=4, pady=2)
         ttk.Button(g2, text="Apply (Reboot)", command=self._apply_usb).grid(row=1, column=2)
 
         # Standalone & BUSY
@@ -245,8 +335,6 @@ class NomadManagerApp(tk.Tk):
         for txt, cmd, sw in [
             ("SHOWLOG", "SHOWLOG", True),
             ("CWID", "CWID", False),
-            ("DBG ON", "DBG ON", False),
-            ("DBG OFF", "DBG OFF", False),
             ("Status (S)", "S", True),
             ("NET", "NET", True),
             ("VER", "VER", True),
@@ -296,6 +384,8 @@ class NomadManagerApp(tk.Tk):
         ent.pack(side="left", fill="x", expand=True, padx=2)
         ent.bind("<Return>", lambda _e: self._send_raw())
         ttk.Button(bot, text="Send", command=self._send_raw).pack(side="left", padx=2)
+        ttk.Button(bot, text="DBG ON", command=lambda: self.send_cli("DBG ON")).pack(side="left", padx=2)
+        ttk.Button(bot, text="DBG OFF", command=lambda: self.send_cli("DBG OFF")).pack(side="left", padx=2)
         ttk.Button(bot, text="Copy All", command=self._copy_console).pack(side="left", padx=2)
         ttk.Button(bot, text="Clear", command=self._clear_console).pack(side="left", padx=2)
 
@@ -347,28 +437,37 @@ class NomadManagerApp(tk.Tk):
         if not pname:
             return
         try:
+            baud = int(self.var_baud.get().strip())
+            if baud <= 0:
+                raise ValueError("Baudrate must be positive")
+        except ValueError:
+            messagebox.showerror("Invalid Baudrate", "Enter a valid positive integer baudrate (e.g. 9600, 115200).")
+            return
+        try:
             if HAS_PYSERIAL:
                 sp = serial.Serial()
                 sp.port = pname
-                sp.baudrate = 115200
+                sp.baudrate = baud
                 sp.timeout = 0
                 sp.dtr = self.var_dtr.get()
                 sp.rts = self.var_rts.get()
                 sp.open()
                 self.port = sp
             elif os.name == "posix":
-                self.port = PosixRawSerial(pname, 115200, self.var_dtr.get(), self.var_rts.get())
+                self.port = PosixRawSerial(pname, baud, self.var_dtr.get(), self.var_rts.get())
             else:
                 messagebox.showerror("Missing pyserial", "Install pyserial (`pip install pyserial`).")
                 return
             self.btn_connect.config(text="Disconnect")
             self.btn_sync.config(state="normal")
-            self.lbl_status.config(text=f"Connected ({pname})", foreground="green")
+            self.btn_mux.config(state="normal")
+            self.lbl_status.config(text=f"Connected ({pname} @ {baud})", foreground="green")
             self.sync_all()
         except Exception as exc:
             messagebox.showerror("Connection Error", str(exc))
 
     def _close_port(self):
+        self._stop_mux_bridge()
         if self.port:
             try:
                 self.port.close()
@@ -377,6 +476,7 @@ class NomadManagerApp(tk.Tk):
             self.port = None
         self.btn_connect.config(text="Connect")
         self.btn_sync.config(state="disabled")
+        self.btn_mux.config(state="disabled")
         self.lbl_status.config(text="Disconnected", foreground="red")
 
     def send_cli(self, cmd: str):
@@ -384,10 +484,155 @@ class NomadManagerApp(tk.Tk):
             messagebox.showinfo("Not Connected", "Please connect to the NOMAD CLI serial port first.")
             return
         try:
-            self.port.write((cmd + "\n").encode("utf-8"))
+            if self.mux_active:
+                self._mux_send_frame(CH_CLI, (cmd + "\n").encode("utf-8"))
+            else:
+                self.port.write((cmd + "\n").encode("utf-8"))
             self._append_console(f"> {cmd}\n")
         except Exception as exc:
             messagebox.showerror("Write Error", str(exc))
+
+    def _mux_send_frame(self, ch: int, payload: bytes):
+        if not self.port:
+            return
+        if not payload:
+            self._mux_send_chunk(ch, FLAG_SINGLE, b"")
+            return
+        offset = 0
+        total = len(payload)
+        while offset < total:
+            chunk = payload[offset : offset + MUX_MAX_PAY]
+            flags = (FLAG_START if offset == 0 else 0) | (FLAG_MORE if offset + len(chunk) < total else FLAG_END)
+            self._mux_send_chunk(ch, flags, chunk)
+            offset += len(chunk)
+
+    def _mux_send_chunk(self, ch: int, flags: int, chunk: bytes):
+        with self.mux_tx_lock:
+            seq = self.mux_tx_seq[ch] if ch < 6 else 0
+            if ch < 6:
+                self.mux_tx_seq[ch] = (self.mux_tx_seq[ch] + 1) & 0xFF
+            body = bytes([ch, seq, flags]) + chunk
+            pkt = cobs_encode(body + bytes([crc8_calc(body)])) + b"\x00"
+            if self.port:
+                self.port.write(pkt)
+
+    def toggle_mux_bridge(self):
+        if self.mux_active:
+            self._stop_mux_bridge()
+        else:
+            self._start_mux_bridge()
+
+    def _start_mux_bridge(self):
+        if not self.port or self.mux_active:
+            return
+        self.var_dtr.set(True)
+        self._apply_dtr()
+        self.cobs_buf.clear()
+        self.rx_buf = ""
+        self.mux_stop_ev.clear()
+        self.mux_active = True
+        self.btn_mux.config(text="Stop MUX")
+        self.lbl_status.config(text=f"MUX Bridge ({self.cmb_port.get()})", foreground="blue")
+        self._mux_send_frame(CH_MGMT, bytes([MGMT_HELLO]))
+        self._append_console("[MUX] Bridge started: 127.0.0.1:8300/8301/8302/8100 (CH 0x04 CLI active)\n")
+        threading.Thread(target=self._mux_ka_loop, daemon=True).start()
+        for p in (8300, 8301, 8302, 8100):
+            threading.Thread(target=self._mux_tcp_server, args=(p,), daemon=True).start()
+
+    def _stop_mux_bridge(self):
+        if not self.mux_active:
+            return
+        try:
+            self._mux_send_frame(CH_MGMT, bytes([MGMT_OFF]))
+        except Exception:
+            pass
+        self.mux_active = False
+        self.mux_stop_ev.set()
+        with self.tcp_lock:
+            for s in list(self.tcp_clients.values()):
+                try:
+                    s.close()
+                except Exception:
+                    pass
+            self.tcp_clients.clear()
+        self.btn_mux.config(text="MUX Bridge")
+        if self.port:
+            self.lbl_status.config(text=f"Connected ({self.cmb_port.get()})", foreground="green")
+        self._append_console("[MUX] Bridge stopped -> CLI mode\n")
+
+    def _mux_ka_loop(self):
+        while not self.mux_stop_ev.is_set() and self.mux_active:
+            try:
+                self._mux_send_frame(CH_MGMT, bytes([MGMT_KEEPALIVE]))
+            except Exception:
+                break
+            time.sleep(1.0)
+
+    def _mux_tcp_server(self, port: int):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            srv.bind(("127.0.0.1", port))
+            srv.listen(2)
+            srv.settimeout(0.5)
+        except Exception as exc:
+            self.after(0, lambda e=exc, p=port: self._append_console(f"[MUX TCP :{p}] Bind error: {e}\n"))
+            return
+        ch = PORT_TO_CH[port]
+        while not self.mux_stop_ev.is_set() and self.mux_active:
+            try:
+                conn, _addr = srv.accept()
+            except socket.timeout:
+                continue
+            except Exception:
+                break
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            conn.settimeout(0.5)
+            with self.tcp_lock:
+                old = self.tcp_clients.get(port)
+                self.tcp_clients[port] = conn
+            if old:
+                try:
+                    old.close()
+                except Exception:
+                    pass
+            self._mux_send_frame(CH_MGMT, bytes([MGMT_TCP_CONN, port & 0xFF, (port >> 8) & 0xFF]))
+            self.after(0, lambda p=port: self._append_console(f"[MUX TCP :{p}] Client connected\n"))
+            try:
+                while not self.mux_stop_ev.is_set() and self.mux_active:
+                    try:
+                        data = conn.recv(2048)
+                    except socket.timeout:
+                        continue
+                    if not data:
+                        break
+                    self._mux_send_frame(ch, data)
+            except Exception:
+                pass
+            finally:
+                with self.tcp_lock:
+                    if self.tcp_clients.get(port) is conn:
+                        del self.tcp_clients[port]
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                if self.mux_active:
+                    self._mux_send_frame(CH_MGMT, bytes([MGMT_TCP_DISC, port & 0xFF, (port >> 8) & 0xFF]))
+                    self.after(0, lambda p=port: self._append_console(f"[MUX TCP :{p}] Client disconnected\n"))
+        try:
+            srv.close()
+        except Exception:
+            pass
+
+    def _mux_send_to_tcp(self, port: int, data: bytes):
+        with self.tcp_lock:
+            sock = self.tcp_clients.get(port)
+        if sock:
+            try:
+                sock.sendall(data)
+            except Exception:
+                pass
 
     def _send_if(self, val: str, prefix: str):
         v = val.strip()
@@ -419,13 +664,36 @@ class NomadManagerApp(tk.Tk):
             try:
                 data = self.port.read(4096) if HAS_PYSERIAL else self.port.read_available()
                 if data:
-                    self.rx_buf += data.decode("utf-8", errors="replace")
-                    while "\n" in self.rx_buf:
-                        line, self.rx_buf = self.rx_buf.split("\n", 1)
-                        self._process_line(line.rstrip("\r"))
+                    if self.mux_active:
+                        for b in data:
+                            if b == 0:
+                                if self.cobs_buf:
+                                    dec = cobs_decode(bytes(self.cobs_buf))
+                                    self.cobs_buf.clear()
+                                    if dec and len(dec) >= 4 and crc8_calc(dec[:-1]) == dec[-1]:
+                                        ch, pay = dec[0], dec[3:-1]
+                                        if ch == CH_CLI:
+                                            self.rx_buf += pay.decode("utf-8", errors="replace")
+                                            while "\n" in self.rx_buf:
+                                                line, self.rx_buf = self.rx_buf.split("\n", 1)
+                                                self._process_line(line.rstrip("\r"))
+                                        elif ch == CH_CMD:
+                                            self._mux_send_to_tcp(8300, pay)
+                                        elif ch == CH_DATA:
+                                            self._mux_send_to_tcp(8301, pay)
+                                        elif ch == CH_KISS:
+                                            self._mux_send_to_tcp(8302, pay)
+                                            self._mux_send_to_tcp(8100, pay)
+                            else:
+                                self.cobs_buf.append(b)
+                    else:
+                        self.rx_buf += data.decode("utf-8", errors="replace")
+                        while "\n" in self.rx_buf:
+                            line, self.rx_buf = self.rx_buf.split("\n", 1)
+                            self._process_line(line.rstrip("\r"))
             except Exception:
                 self._close_port()
-        self.after(50, self._poll_serial)
+        self.after(15 if self.mux_active else 50, self._poll_serial)
 
     def _process_line(self, line: str):
         self._append_console(line + "\n")
@@ -446,9 +714,10 @@ class NomadManagerApp(tk.Tk):
             self.var_call.set(m.group(1))
         if m := re.search(r"^\[STATION\]\s+GRID\s*=\s*(\S+)", line):
             self.var_grid.set("" if m.group(1) == "(unset)" else m.group(1))
-        if m := re.search(r"^\[MODE\]\s+Modem:\s*(HF|FM|2G)\s*\|\s*USB:\s*(RNDIS|MULTICOM)", line):
+        if m := re.search(r"^\[MODE\]\s+Modem:\s*(HF|FM|2G)\s*\|\s*(?:USB|Transport):\s*(RNDIS|MULTICOM|Multi-COM|Serial MUX|MUX)", line):
             self.var_modem.set(m.group(1))
-            self.var_usb.set(m.group(2))
+            t = m.group(2)
+            self.var_usb.set("MUX" if "MUX" in t else ("MULTICOM" if "MULTI" in t.upper() else "RNDIS"))
         if m := re.search(r"^\[AUTOPING\]\s+(ON|OFF|AUTO)\b", line):
             self.var_autoping.set(m.group(1))
         if m := re.search(r"^\[UNATTENDED\]\s+(ON|OFF)\b", line):

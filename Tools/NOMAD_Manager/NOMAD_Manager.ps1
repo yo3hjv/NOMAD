@@ -7,9 +7,9 @@ $script:rxBuffer = New-Object System.Text.StringBuilder
 
 # --- Main Form ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "NOMAD TNC Manager (v4.0.8)"
-$form.Size = New-Object System.Drawing.Size(780, 580)
-$form.MinimumSize = New-Object System.Drawing.Size(740, 540)
+$form.Text = "NOMAD TNC Manager (v5.0.0-dev)"
+$form.Size = New-Object System.Drawing.Size(900, 580)
+$form.MinimumSize = New-Object System.Drawing.Size(860, 540)
 $form.StartPosition = "CenterScreen"
 $form.Font = New-Object System.Drawing.Font("Segoe UI", 9)
 
@@ -28,47 +28,68 @@ $topPanel.Controls.Add($lblPort)
 
 $cmbPort = New-Object System.Windows.Forms.ComboBox
 $cmbPort.DropDownStyle = "DropDownList"
-$cmbPort.Location = New-Object System.Drawing.Point(68, 10)
-$cmbPort.Width = 100
+$cmbPort.Location = New-Object System.Drawing.Point(66, 10)
+$cmbPort.Width = 82
 $topPanel.Controls.Add($cmbPort)
+
+$lblBaud = New-Object System.Windows.Forms.Label
+$lblBaud.Text = "Baud:"
+$lblBaud.Location = New-Object System.Drawing.Point(154, 14)
+$lblBaud.AutoSize = $true
+$topPanel.Controls.Add($lblBaud)
+
+$cmbBaud = New-Object System.Windows.Forms.ComboBox
+$cmbBaud.DropDownStyle = "DropDown"
+$cmbBaud.Location = New-Object System.Drawing.Point(190, 10)
+$cmbBaud.Width = 78
+$cmbBaud.Items.AddRange(@("9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600"))
+$cmbBaud.Text = "115200"
+$topPanel.Controls.Add($cmbBaud)
 
 $btnRefreshPorts = New-Object System.Windows.Forms.Button
 $btnRefreshPorts.Text = "Refresh"
-$btnRefreshPorts.Location = New-Object System.Drawing.Point(174, 9)
-$btnRefreshPorts.Width = 68
+$btnRefreshPorts.Location = New-Object System.Drawing.Point(274, 9)
+$btnRefreshPorts.Width = 62
 $topPanel.Controls.Add($btnRefreshPorts)
 
 $btnConnect = New-Object System.Windows.Forms.Button
 $btnConnect.Text = "Connect"
-$btnConnect.Location = New-Object System.Drawing.Point(248, 9)
-$btnConnect.Width = 86
+$btnConnect.Location = New-Object System.Drawing.Point(342, 9)
+$btnConnect.Width = 80
 $topPanel.Controls.Add($btnConnect)
 
 $btnSync = New-Object System.Windows.Forms.Button
 $btnSync.Text = "Sync Settings"
-$btnSync.Location = New-Object System.Drawing.Point(340, 9)
-$btnSync.Width = 115
+$btnSync.Location = New-Object System.Drawing.Point(428, 9)
+$btnSync.Width = 94
 $btnSync.Enabled = $false
 $topPanel.Controls.Add($btnSync)
+
+$btnMux = New-Object System.Windows.Forms.Button
+$btnMux.Text = "MUX Bridge"
+$btnMux.Location = New-Object System.Drawing.Point(528, 9)
+$btnMux.Width = 86
+$btnMux.Enabled = $false
+$topPanel.Controls.Add($btnMux)
 
 $chkDtr = New-Object System.Windows.Forms.CheckBox
 $chkDtr.Text = "DTR"
 $chkDtr.Checked = $false
-$chkDtr.Location = New-Object System.Drawing.Point(464, 12)
+$chkDtr.Location = New-Object System.Drawing.Point(620, 12)
 $chkDtr.AutoSize = $true
 $topPanel.Controls.Add($chkDtr)
 
 $chkRts = New-Object System.Windows.Forms.CheckBox
 $chkRts.Text = "RTS"
 $chkRts.Checked = $false
-$chkRts.Location = New-Object System.Drawing.Point(518, 12)
+$chkRts.Location = New-Object System.Drawing.Point(670, 12)
 $chkRts.AutoSize = $true
 $topPanel.Controls.Add($chkRts)
 
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Text = "Disconnected"
 $lblStatus.ForeColor = [System.Drawing.Color]::DarkRed
-$lblStatus.Location = New-Object System.Drawing.Point(576, 14)
+$lblStatus.Location = New-Object System.Drawing.Point(722, 14)
 $lblStatus.AutoSize = $true
 $topPanel.Controls.Add($lblStatus)
 
@@ -118,7 +139,7 @@ $btnSetModem = New-Object System.Windows.Forms.Button; $btnSetModem.Text = "Appl
 
 $l4 = New-Object System.Windows.Forms.Label; $l4.Text = "USB Mode:"; $l4.Location = New-Object System.Drawing.Point(14, 64); $l4.AutoSize = $true
 $cmbUsb = New-Object System.Windows.Forms.ComboBox; $cmbUsb.DropDownStyle = "DropDownList"; $cmbUsb.Location = New-Object System.Drawing.Point(82, 60); $cmbUsb.Width = 130
-$cmbUsb.Items.AddRange(@("RNDIS", "MULTICOM"))
+$cmbUsb.Items.AddRange(@("RNDIS", "MULTICOM", "MUX"))
 $btnSetUsb = New-Object System.Windows.Forms.Button; $btnSetUsb.Text = "Apply (Reboot)"; $btnSetUsb.Location = New-Object System.Drawing.Point(222, 59); $btnSetUsb.Width = 115
 $gMode.Controls.AddRange(@($l3, $cmbModem, $btnSetModem, $l4, $cmbUsb, $btnSetUsb))
 
@@ -182,11 +203,9 @@ $btnSetBcastMsg = New-Object System.Windows.Forms.Button; $btnSetBcastMsg.Text =
 
 $btnShowLog = New-Object System.Windows.Forms.Button; $btnShowLog.Text = "SHOWLOG"; $btnShowLog.Location = New-Object System.Drawing.Point(14, 66); $btnShowLog.Width = 95
 $btnCwid    = New-Object System.Windows.Forms.Button; $btnCwid.Text = "CWID"; $btnCwid.Location = New-Object System.Drawing.Point(116, 66); $btnCwid.Width = 80
-$btnDbgOn   = New-Object System.Windows.Forms.Button; $btnDbgOn.Text = "DBG ON"; $btnDbgOn.Location = New-Object System.Drawing.Point(204, 66); $btnDbgOn.Width = 80
-$btnDbgOff  = New-Object System.Windows.Forms.Button; $btnDbgOff.Text = "DBG OFF"; $btnDbgOff.Location = New-Object System.Drawing.Point(290, 66); $btnDbgOff.Width = 80
-$btnStatus  = New-Object System.Windows.Forms.Button; $btnStatus.Text = "Status (S)"; $btnStatus.Location = New-Object System.Drawing.Point(378, 66); $btnStatus.Width = 85
-$btnNet     = New-Object System.Windows.Forms.Button; $btnNet.Text = "NET"; $btnNet.Location = New-Object System.Drawing.Point(470, 66); $btnNet.Width = 75
-$gQuick.Controls.AddRange(@($l13, $txtBcastMsg, $btnSetBcastMsg, $btnShowLog, $btnCwid, $btnDbgOn, $btnDbgOff, $btnStatus, $btnNet))
+$btnStatus  = New-Object System.Windows.Forms.Button; $btnStatus.Text = "Status (S)"; $btnStatus.Location = New-Object System.Drawing.Point(204, 66); $btnStatus.Width = 85
+$btnNet     = New-Object System.Windows.Forms.Button; $btnNet.Text = "NET"; $btnNet.Location = New-Object System.Drawing.Point(296, 66); $btnNet.Width = 75
+$gQuick.Controls.AddRange(@($l13, $txtBcastMsg, $btnSetBcastMsg, $btnShowLog, $btnCwid, $btnStatus, $btnNet))
 
 # ==============================================================================
 # TAB 2: BBS MANAGER
@@ -234,11 +253,13 @@ $txtConsole.Font = New-Object System.Drawing.Font("Consolas", 9)
 
 $txtRawCmd = New-Object System.Windows.Forms.TextBox
 $txtRawCmd.Location = New-Object System.Drawing.Point(12, 412)
-$txtRawCmd.Width = 460
-$btnRawSend = New-Object System.Windows.Forms.Button; $btnRawSend.Text = "Send"; $btnRawSend.Location = New-Object System.Drawing.Point(480, 411); $btnRawSend.Width = 75
-$btnCopyLog = New-Object System.Windows.Forms.Button; $btnCopyLog.Text = "Copy All"; $btnCopyLog.Location = New-Object System.Drawing.Point(563, 411); $btnCopyLog.Width = 88
-$btnClearLog = New-Object System.Windows.Forms.Button; $btnClearLog.Text = "Clear"; $btnClearLog.Location = New-Object System.Drawing.Point(659, 411); $btnClearLog.Width = 86
-$tabConsole.Controls.AddRange(@($txtConsole, $txtRawCmd, $btnRawSend, $btnCopyLog, $btnClearLog))
+$txtRawCmd.Width = 360
+$btnRawSend = New-Object System.Windows.Forms.Button; $btnRawSend.Text = "Send"; $btnRawSend.Location = New-Object System.Drawing.Point(378, 411); $btnRawSend.Width = 66
+$btnDbgOn   = New-Object System.Windows.Forms.Button; $btnDbgOn.Text = "DBG ON"; $btnDbgOn.Location = New-Object System.Drawing.Point(450, 411); $btnDbgOn.Width = 72
+$btnDbgOff  = New-Object System.Windows.Forms.Button; $btnDbgOff.Text = "DBG OFF"; $btnDbgOff.Location = New-Object System.Drawing.Point(528, 411); $btnDbgOff.Width = 74
+$btnCopyLog = New-Object System.Windows.Forms.Button; $btnCopyLog.Text = "Copy All"; $btnCopyLog.Location = New-Object System.Drawing.Point(608, 411); $btnCopyLog.Width = 78
+$btnClearLog = New-Object System.Windows.Forms.Button; $btnClearLog.Text = "Clear"; $btnClearLog.Location = New-Object System.Drawing.Point(692, 411); $btnClearLog.Width = 64
+$tabConsole.Controls.AddRange(@($txtConsole, $txtRawCmd, $btnRawSend, $btnDbgOn, $btnDbgOff, $btnCopyLog, $btnClearLog))
 
 # ==============================================================================
 # SERIAL HELPERS & PARSERS
@@ -261,10 +282,170 @@ function Refresh-Ports {
     }
 }
 
+$script:muxActive = $false
+$script:cobsRx = New-Object System.Collections.Generic.List[byte]
+$script:muxTxSeq = [byte[]]@(0, 0, 0, 0, 0, 0)
+$script:muxLastKa = [DateTime]::UtcNow
+$script:tcpListeners = @{}
+$script:tcpClients = @{}
+$script:tcpPortToCh = @{ 8300 = 1; 8301 = 2; 8302 = 3; 8100 = 3 }
+
+function Get-Crc8([byte[]]$data, [int]$len) {
+    [byte]$crc = 0
+    for ($i = 0; $i -lt $len; $i++) {
+        $crc = $crc -bxor $data[$i]
+        for ($b = 0; $b -lt 8; $b++) {
+            if (($crc -band 0x80) -ne 0) { $crc = [byte]((($crc -shl 1) -bxor 0x07) -band 0xFF) }
+            else { $crc = [byte](($crc -shl 1) -band 0xFF) }
+        }
+    }
+    return $crc
+}
+
+function Encode-Cobs([byte[]]$data) {
+    $out = New-Object System.Collections.Generic.List[byte]
+    $out.Add(0)
+    $codeIdx = 0
+    [byte]$code = 1
+    foreach ($b in $data) {
+        if ($b -eq 0) {
+            $out[$codeIdx] = $code
+            $codeIdx = $out.Count
+            $out.Add(0)
+            $code = 1
+        } else {
+            $out.Add($b)
+            $code++
+            if ($code -eq 0xFF) {
+                $out[$codeIdx] = $code
+                $codeIdx = $out.Count
+                $out.Add(0)
+                $code = 1
+            }
+        }
+    }
+    $out[$codeIdx] = $code
+    return ,($out.ToArray())
+}
+
+function Decode-Cobs([byte[]]$data) {
+    $out = New-Object System.Collections.Generic.List[byte]
+    $idx = 0; $n = $data.Length
+    while ($idx -lt $n) {
+        [byte]$code = $data[$idx]
+        if ($code -eq 0) { return $null }
+        $idx++
+        for ($i = 1; $i -lt $code; $i++) {
+            if ($idx -ge $n) { return $null }
+            $out.Add($data[$idx]); $idx++
+        }
+        if ($code -lt 0xFF -and $idx -lt $n) { $out.Add(0) }
+    }
+    return ,($out.ToArray())
+}
+
+function Send-MuxChunk([byte]$ch, [byte]$flags, [byte[]]$chunk) {
+    if (-not ($script:port -and $script:port.IsOpen)) { return }
+    [byte]$seq = 0
+    if ($ch -lt 6) {
+        $seq = $script:muxTxSeq[$ch]
+        $script:muxTxSeq[$ch] = [byte](($seq + 1) -band 0xFF)
+    }
+    $cLen = if ($chunk) { $chunk.Length } else { 0 }
+    $raw = New-Object byte[] (3 + $cLen + 1)
+    $raw[0] = $ch; $raw[1] = $seq; $raw[2] = $flags
+    if ($cLen -gt 0) { [Array]::Copy($chunk, 0, $raw, 3, $cLen) }
+    $raw[3 + $cLen] = Get-Crc8 $raw (3 + $cLen)
+    $enc = Encode-Cobs $raw
+    $pkt = New-Object byte[] ($enc.Length + 1)
+    [Array]::Copy($enc, 0, $pkt, 0, $enc.Length)
+    $pkt[$enc.Length] = 0
+    $script:port.Write($pkt, 0, $pkt.Length)
+}
+
+function Send-MuxFrame([byte]$ch, [byte[]]$payload) {
+    if (-not $payload -or $payload.Length -eq 0) {
+        Send-MuxChunk $ch 0x05 $null
+        return
+    }
+    $offset = 0; $total = $payload.Length
+    while ($offset -lt $total) {
+        $take = [Math]::Min(240, $total - $offset)
+        $chunk = New-Object byte[] $take
+        [Array]::Copy($payload, $offset, $chunk, 0, $take)
+        [byte]$flags = 0
+        if ($offset -eq 0) { $flags = $flags -bor 0x01 }
+        if ($offset + $take -lt $total) { $flags = $flags -bor 0x02 } else { $flags = $flags -bor 0x04 }
+        Send-MuxChunk $ch $flags $chunk
+        $offset += $take
+    }
+}
+
+function Send-TcpBytes([int]$tcpPort, [byte[]]$bytes) {
+    $c = $script:tcpClients[$tcpPort]
+    if ($c -and $c.Connected) {
+        try { $c.GetStream().Write($bytes, 0, $bytes.Length) } catch { }
+    }
+}
+
+function Start-MuxBridge {
+    if (-not ($script:port -and $script:port.IsOpen) -or $script:muxActive) { return }
+    $chkDtr.Checked = $true
+    $script:port.DtrEnable = $true
+    $script:cobsRx.Clear()
+    $script:rxBuffer.Clear() | Out-Null
+    $script:muxActive = $true
+    $script:muxLastKa = [DateTime]::UtcNow
+    $timer.Interval = 15
+    $btnMux.Text = "Stop MUX"
+    $lblStatus.Text = "MUX Bridge ($($cmbPort.SelectedItem))"
+    $lblStatus.ForeColor = [System.Drawing.Color]::Blue
+    foreach ($p in @(8300, 8301, 8302, 8100)) {
+        try {
+            $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $p)
+            $l.Start()
+            $script:tcpListeners[$p] = $l
+        } catch {
+            $txtConsole.AppendText("[MUX TCP :$p] Bind error: $($_.Exception.Message)`r`n")
+        }
+    }
+    Send-MuxFrame 0x00 ([byte[]]@(0x01))
+    $txtConsole.AppendText("[MUX] Bridge started: 127.0.0.1:8300/8301/8302/8100 (CH 0x04 CLI active)`r`n")
+}
+
+function Stop-MuxBridge {
+    if (-not $script:muxActive) { return }
+    try { Send-MuxFrame 0x00 ([byte[]]@(0x03)) } catch { }
+    $script:muxActive = $false
+    $timer.Interval = 50
+    foreach ($k in @($script:tcpClients.Keys)) {
+        try { $script:tcpClients[$k].Close() } catch { }
+    }
+    $script:tcpClients.Clear()
+    foreach ($k in @($script:tcpListeners.Keys)) {
+        try { $script:tcpListeners[$k].Stop() } catch { }
+    }
+    $script:tcpListeners.Clear()
+    $btnMux.Text = "MUX Bridge"
+    if ($script:port -and $script:port.IsOpen) {
+        $lblStatus.Text = "Connected ($($cmbPort.SelectedItem))"
+        $lblStatus.ForeColor = [System.Drawing.Color]::DarkGreen
+    }
+    $txtConsole.AppendText("[MUX] Bridge stopped -> CLI mode`r`n")
+}
+
 function Send-Cli([string]$cmd) {
     if ($script:port -and $script:port.IsOpen) {
-        $script:port.Write($cmd + "`n")
-        $txtConsole.AppendText("> $cmd`r`n")
+        try {
+            if ($script:muxActive) {
+                Send-MuxFrame 0x04 ([System.Text.Encoding]::UTF8.GetBytes($cmd + "`n"))
+            } else {
+                $script:port.Write($cmd + "`n")
+            }
+            $txtConsole.AppendText("> $cmd`r`n")
+        } catch {
+            $txtConsole.AppendText("[TX Error/Timeout] $($_.Exception.Message)`r`n")
+        }
     } else {
         [System.Windows.Forms.MessageBox]::Show("Please connect to the NOMAD CLI COM port first.", "Not Connected")
     }
@@ -305,9 +486,12 @@ function Process-Line([string]$line) {
     if ($line -match '^\[STATION\]\s+GRID\s*=\s*(\S+)') {
         $txtGrid.Text = ($Matches[1] -replace '\(unset\)', '')
     }
-    if ($line -match '^\[MODE\]\s+Modem:\s*(HF|FM|2G)\s*\|\s*USB:\s*(RNDIS|MULTICOM)') {
+    if ($line -match '^\[MODE\]\s+Modem:\s*(HF|FM|2G)\s*\|\s*(?:USB|Transport):\s*(RNDIS|MULTICOM|Multi-COM|Serial MUX|MUX)') {
         $cmbModem.SelectedItem = $Matches[1]
-        $cmbUsb.SelectedItem = $Matches[2]
+        $t = $Matches[2]
+        if ($t -match 'MUX') { $cmbUsb.SelectedItem = "MUX" }
+        elseif ($t -match 'MULTI') { $cmbUsb.SelectedItem = "MULTICOM" }
+        else { $cmbUsb.SelectedItem = "RNDIS" }
     }
     if ($line -match '^\[AUTOPING\]\s+(ON|OFF|AUTO)\b') {
         $cmbAutoPing.SelectedItem = $Matches[1]
@@ -372,16 +556,93 @@ $timer.Add_Tick({
         try {
             $avail = $script:port.BytesToRead
             if ($avail -gt 0) {
-                $chunk = $script:port.ReadExisting()
-                $script:rxBuffer.Append($chunk) | Out-Null
-                $text = $script:rxBuffer.ToString()
-                while (($idx = $text.IndexOf("`n")) -ge 0) {
-                    $line = $text.Substring(0, $idx).TrimEnd("`r")
-                    $text = $text.Substring($idx + 1)
-                    Process-Line $line
+                if ($script:muxActive) {
+                    $buf = New-Object byte[] $avail
+                    $n = $script:port.Read($buf, 0, $avail)
+                    for ($i = 0; $i -lt $n; $i++) {
+                        [byte]$b = $buf[$i]
+                        if ($b -eq 0) {
+                            if ($script:cobsRx.Count -gt 0) {
+                                $dec = Decode-Cobs ($script:cobsRx.ToArray())
+                                $script:cobsRx.Clear()
+                                if ($dec -and $dec.Length -ge 4 -and (Get-Crc8 $dec ($dec.Length - 1)) -eq $dec[$dec.Length - 1]) {
+                                    $ch = $dec[0]
+                                    $pLen = $dec.Length - 4
+                                    $pay = New-Object byte[] $pLen
+                                    if ($pLen -gt 0) { [Array]::Copy($dec, 3, $pay, 0, $pLen) }
+                                    if ($ch -eq 0x04) {
+                                        $script:rxBuffer.Append([System.Text.Encoding]::UTF8.GetString($pay)) | Out-Null
+                                        $text = $script:rxBuffer.ToString()
+                                        while (($idx = $text.IndexOf("`n")) -ge 0) {
+                                            $line = $text.Substring(0, $idx).TrimEnd("`r")
+                                            $text = $text.Substring($idx + 1)
+                                            Process-Line $line
+                                        }
+                                        $script:rxBuffer.Clear() | Out-Null
+                                        $script:rxBuffer.Append($text) | Out-Null
+                                    } elseif ($ch -eq 0x01) {
+                                        Send-TcpBytes 8300 $pay
+                                    } elseif ($ch -eq 0x02) {
+                                        Send-TcpBytes 8301 $pay
+                                    } elseif ($ch -eq 0x03) {
+                                        Send-TcpBytes 8302 $pay
+                                        Send-TcpBytes 8100 $pay
+                                    }
+                                }
+                            }
+                        } else {
+                            $script:cobsRx.Add($b)
+                        }
+                    }
+                } else {
+                    $chunk = $script:port.ReadExisting()
+                    $script:rxBuffer.Append($chunk) | Out-Null
+                    $text = $script:rxBuffer.ToString()
+                    while (($idx = $text.IndexOf("`n")) -ge 0) {
+                        $line = $text.Substring(0, $idx).TrimEnd("`r")
+                        $text = $text.Substring($idx + 1)
+                        Process-Line $line
+                    }
+                    $script:rxBuffer.Clear() | Out-Null
+                    $script:rxBuffer.Append($text) | Out-Null
                 }
-                $script:rxBuffer.Clear() | Out-Null
-                $script:rxBuffer.Append($text) | Out-Null
+            }
+            if ($script:muxActive) {
+                # 1. Accept pending TCP clients & pump RX -> MUX
+                foreach ($p in @(8300, 8301, 8302, 8100)) {
+                    $l = $script:tcpListeners[$p]
+                    if ($l -and $l.Pending()) {
+                        $c = $l.AcceptTcpClient()
+                        $c.NoDelay = $true
+                        $old = $script:tcpClients[$p]
+                        if ($old) { try { $old.Close() } catch { } }
+                        $script:tcpClients[$p] = $c
+                        Send-MuxFrame 0x00 ([byte[]]@(0x04, ($p -band 0xFF), (($p -shr 8) -band 0xFF)))
+                        $txtConsole.AppendText("[MUX TCP :$p] Client connected`r`n")
+                    }
+                    $c = $script:tcpClients[$p]
+                    if ($c) {
+                        $availTcp = $c.Available
+                        if ($availTcp -gt 0) {
+                            $tbuf = New-Object byte[] ([Math]::Min(2048, $availTcp))
+                            $rn = $c.GetStream().Read($tbuf, 0, $tbuf.Length)
+                            if ($rn -gt 0) {
+                                if ($rn -lt $tbuf.Length) { $sub = New-Object byte[] $rn; [Array]::Copy($tbuf, 0, $sub, 0, $rn); $tbuf = $sub }
+                                Send-MuxFrame ([byte]$script:tcpPortToCh[$p]) $tbuf
+                            }
+                        } elseif (-not $c.Connected -or ($c.Client.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead) -and $c.Available -eq 0)) {
+                            try { $c.Close() } catch { }
+                            $script:tcpClients.Remove($p)
+                            Send-MuxFrame 0x00 ([byte[]]@(0x05, ($p -band 0xFF), (($p -shr 8) -band 0xFF)))
+                            $txtConsole.AppendText("[MUX TCP :$p] Client disconnected`r`n")
+                        }
+                    }
+                }
+                # 2. Keepalive every 1 s
+                if (([DateTime]::UtcNow - $script:muxLastKa).TotalMilliseconds -ge 1000) {
+                    $script:muxLastKa = [DateTime]::UtcNow
+                    Send-MuxFrame 0x00 ([byte[]]@(0x02))
+                }
             }
         } catch {
             # Port disconnected
@@ -410,32 +671,46 @@ function Sync-AllSettings {
 
 $btnConnect.Add_Click({
     if ($script:port -and $script:port.IsOpen) {
+        Stop-MuxBridge
         $script:port.Close()
         $script:port.Dispose()
         $script:port = $null
         $btnConnect.Text = "Connect"
         $btnSync.Enabled = $false
+        $btnMux.Enabled = $false
         $lblStatus.Text = "Disconnected"
         $lblStatus.ForeColor = [System.Drawing.Color]::DarkRed
     } else {
         $pName = $cmbPort.SelectedItem
         if (-not $pName) { return }
+        [int]$baud = 0
+        if (-not [int]::TryParse($cmbBaud.Text.Trim(), [ref]$baud) -or $baud -le 0) {
+            [System.Windows.Forms.MessageBox]::Show("Enter a valid positive integer baudrate (e.g. 9600, 115200).", "Invalid Baudrate")
+            return
+        }
         try {
-            $sp = New-Object System.IO.Ports.SerialPort($pName, 115200)
+            $sp = New-Object System.IO.Ports.SerialPort($pName, $baud)
             $sp.Handshake = [System.IO.Ports.Handshake]::None
+            $sp.WriteTimeout = 500
+            $sp.ReadTimeout = 500
             $sp.DtrEnable = $chkDtr.Checked
             $sp.RtsEnable = $chkRts.Checked
             $sp.Open()
             $script:port = $sp
             $btnConnect.Text = "Disconnect"
             $btnSync.Enabled = $true
-            $lblStatus.Text = "Connected ($pName)"
+            $btnMux.Enabled = $true
+            $lblStatus.Text = "Connected ($pName @ $baud)"
             $lblStatus.ForeColor = [System.Drawing.Color]::DarkGreen
             Sync-AllSettings
         } catch {
             [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, "Connection Error")
         }
     }
+})
+
+$btnMux.Add_Click({
+    if ($script:muxActive) { Stop-MuxBridge } else { Start-MuxBridge }
 })
 
 $btnSync.Add_Click({ Sync-AllSettings })
@@ -531,6 +806,7 @@ $btnClearLog.Add_Click({ $txtConsole.Clear() })
 
 $form.Add_FormClosing({
     $timer.Stop()
+    Stop-MuxBridge
     if ($script:port -and $script:port.IsOpen) {
         $script:port.Close()
         $script:port.Dispose()
