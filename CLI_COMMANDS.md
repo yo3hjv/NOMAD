@@ -1,4 +1,4 @@
-# NOMAD CLI Commands Reference (`v4.0.8`)
+# NOMAD CLI Commands Reference (`v5.0.10`)
 
 Connect to the NOMAD CLI Virtual COM port at **115200 baud** (`New Line` / `\n` terminator), or use **[NOMAD TNC Manager](Tools/NOMAD_Manager/README.md)** for a graphical interface.
 
@@ -21,7 +21,7 @@ NOMAD organizes its console interface into two menus:
 | :--- | :--- |
 | `MYCALL [call]` | Set or display station callsign (saved to EEPROM; default `NOCALL`). |
 | `GRID [locator]` | Set or display Maidenhead grid locator (e.g. `GRID KN34BK`, saved to EEPROM). |
-| `MODE [HF\|FM\|2G\|MULTICOM\|RNDIS]` | Switch modem (`HF` VARA-compatible HF / `FM` VARA-compatible FM Narrow / `2G` Data2G OFDM) or USB mode (`MULTICOM` / `RNDIS`, reboots). |
+| `MODE [HF\|FM\|2G\|MULTICOM\|RNDIS\|MUX]` | Switch modem (`HF` VARA-compatible HF / `FM` VARA-compatible FM Narrow / `2G` Data2G OFDM) or USB/transport mode (`MULTICOM` / `RNDIS` / `MUX` Bluetooth Serial MUX, reboots). |
 | `BW [500\|1200\|2300\|2750]` | Set ARQ bandwidth for `HF` (`500`/`2300`/`2750`) and `MODE 2G` (`500` = `n10` 10-carrier, `1200` = `w` 24-carrier, `2300` = `w48` 48-carrier). |
 | `TX2G [submode] [text]` | Transmit a Data2G OFDM burst in any of the 44 submodes (e.g. `TX2G qpsk-r1/2 TEST`). |
 | `CQ [call] [bw]` | Transmit a `CQ` frame (`HF` VARA-compatible, `FM`, or `2G` Data2G `CQFRAME`). |
@@ -68,6 +68,9 @@ NOMAD organizes its console interface into two menus:
 | `TEST NET` | Run the 7-stage USB RNDIS & VARA-compatible TCP self-test suite. |
 | `RNDIS` / `TCP` / `TCPDBG ON\|OFF` | Inspect RNDIS control log, last 64 TCP events, or live TCP debug stream. |
 | `PING` / `PING HOST` | ICMP Ping host PC/phone (`192.168.7.1`) over USB RNDIS. |
+| `MUX` \| `MUX STATS` | Show Serial MUX bridge state, active channels, COBS/CRC8 counters, and queue depths. |
+| `UART3 [ON [baud]\|OFF]` | Enable/disable or inspect hardware `UART3` (`Serial3`, default `9600 bps`) used for Bluetooth Serial MUX. |
+| `BTDBG [ON\|OFF]` \| `BT <text>` | Toggle raw `UART3` Bluetooth RX/TX hex debug or send a raw test string over Bluetooth. |
 
 ---
 

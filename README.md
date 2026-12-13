@@ -61,7 +61,7 @@ Alongside VARA-compatible HF and VARA-compatible FM, NOMAD includes a full **Dat
 
 ## Key Capabilities
 
-- **Plug-and-Play Software Compatibility**: Works out of the box with **VarAC**, **Winlink Express**, **Pat**, **RMS Express**, and other VARA-compatible software over native USB Ethernet (**RNDIS**, `192.168.7.2` on ports `8300` CMD, `8301` DATA, `8100`/`8302` KISS) or **Multi-COM** USB mode (`COM0` CLI + `COM1` CMD + `COM2` DATA + `COM3` KISS).
+- **Plug-and-Play Software Compatibility**: Works out of the box with **VarAC**, **Winlink Express**, **Pat**, **RMS Express**, and other VARA-compatible software over native USB Ethernet (**RNDIS**, `192.168.7.2` on ports `8300` CMD, `8301` DATA, `8100`/`8302` KISS), **Multi-COM** USB mode (`COM0` CLI + `COM1` CMD + `COM2` DATA + `COM3` KISS), or **Bluetooth Serial MUX** (`Operational Mode 6` / `MODE MUX` via `NOMAD Manager` — see [BT Instructions.md](BT%20Instructions.md)).
 - **Android Companion App (Upcoming)**: A dedicated **Android application** is currently in development to control NOMAD and operate portable digital modes directly from your phone or tablet over USB.
 - **Modulation & Bandwidth-Aware App Support**: Answers standard VARA-compatible `VERSION` queries (`VERSION VARA HF v4.9.0` / `VERSION VARA FM v4.4.0`), supports `BW500` / `BW1200` / `BW2300` (`BW2750` in HF) on the command port in both `HF` and `2G`, plus `MODEM` (reports active mode and all supported modes `HF,FM,2G`) and `MODE <HF|FM|2G>`.
 - **Standalone / Field-Ready TNC**: Operate even without a PC or when idle:
