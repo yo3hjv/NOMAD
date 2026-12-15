@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NOMAD BT Demux — Simplified Bluetooth Serial MUX -> VARA TCP Demultiplexer.
+NOMAD BT Demux (v5.1.1) — Simplified Bluetooth Serial MUX -> VARA TCP Demultiplexer.
 Presents a Bluetooth-connected NOMAD TNC as a standard VARA TCP modem.
 """
 
@@ -21,6 +21,7 @@ MGMT_KEEPALIVE = 0x02
 MGMT_OFF       = 0x03
 MGMT_TCP_CONN  = 0x04
 MGMT_TCP_DISC  = 0x05
+MGMT_CREDIT    = 0x06
 MGMT_PONG      = 0x7F
 
 FLAG_SINGLE = 0x05
@@ -108,7 +109,7 @@ class LedWidget(ttk.Frame):
 class NomadBtDemuxApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("NOMAD BT Demux — VARA Modem Bridge")
+        self.root.title("NOMAD BT Demux (v5.1.1) — VARA Modem Bridge")
         self.root.geometry("760x540")
 
         self.ser = None
@@ -174,8 +175,21 @@ class NomadBtDemuxApp:
         # 4. VARA Modem Activity Log
         f_log = ttk.LabelFrame(self.root, text="VARA Modem Activity Log", padding=6)
         f_log.pack(fill="both", expand=True, padx=8, pady=4)
+        bar = ttk.Frame(f_log)
+        bar.pack(fill="x", pady=(0, 2))
+        ttk.Button(bar, text="Clear", command=lambda: self.log_box.delete("1.0", "end")).pack(side="right", padx=(2, 0))
+        ttk.Button(bar, text="Copy", command=self.copy_log).pack(side="right", padx=2)
+        ttk.Button(bar, text="Select All", command=lambda: (self.log_box.tag_add("sel", "1.0", "end-1c"), self.log_box.focus_set())).pack(side="right", padx=2)
         self.log_box = tk.Text(f_log, bg="#0d1117", fg="#c9d1d9", font=("Consolas", 9))
         self.log_box.pack(fill="both", expand=True)
+
+    def copy_log(self):
+        try:
+            data = self.log_box.get("sel.first", "sel.last")
+        except tk.TclError:
+            data = self.log_box.get("1.0", "end-1c")
+        self.root.clipboard_clear()
+        self.root.clipboard_append(data)
 
     def log(self, msg: str):
         ts = time.strftime("%H:%M:%S")
@@ -254,6 +268,7 @@ class NomadBtDemuxApp:
             return
         self.port_to_ch = {self.cmd_p: CH_CMD, self.data_p: CH_DATA, self.kiss_p: CH_KISS, self.kissv_p: CH_KISS}
         self.running = True
+        self.data_paused = False
         self.rx_frame.clear()
         self.send_mux(CH_MGMT, bytes([MGMT_HELLO]))
         for p in sorted(set(self.port_to_ch.keys())):
@@ -339,6 +354,8 @@ class NomadBtDemuxApp:
                     except Exception:
                         pass
                 self.clients[port] = cli
+            if port == self.data_p:
+                self.data_paused = False
             self.send_mux(CH_MGMT, bytes([MGMT_TCP_CONN, port & 0xFF, (port >> 8) & 0xFF]))
             self.log(f"App connected on TCP :{port}")
             threading.Thread(target=self._tcp_rx_loop, args=(port, cli), daemon=True).start()
@@ -347,6 +364,9 @@ class NomadBtDemuxApp:
         ch = self.port_to_ch[port]
         cli.settimeout(0.5)
         while self.running:
+            if ch == CH_DATA and getattr(self, "data_paused", False):
+                time.sleep(0.02)
+                continue
             try:
                 data = cli.recv(1024)
                 if not data:
@@ -405,6 +425,14 @@ class NomadBtDemuxApp:
                         self.rx_frame.clear()
 
     def _dispatch(self, ch: int, payload: bytes):
+        if ch == CH_MGMT:
+            if len(payload) >= 3 and payload[0] == MGMT_CREDIT:
+                credit = payload[1] | (payload[2] << 8)
+                paused = (credit == 0)
+                if paused != getattr(self, "data_paused", False):
+                    self.data_paused = paused
+                    self.log(f"DATA flow {'PAUSED' if paused else 'RESUMED'} (credit={credit})")
+            return
         if ch == CH_CMD:
             txt = payload.decode("ascii", errors="replace").strip().replace("\r", " | ")
             if txt:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NOMAD TNC Manager (v5.0.0-dev) — Cross-platform GUI + Serial MUX TCP Bridge.
+NOMAD TNC Manager (v5.1.2) — Cross-platform GUI + Serial MUX TCP Bridge.
 Uses pyserial if available, with a pure-stdlib termios/glob fallback on Linux/macOS.
 """
 
@@ -169,7 +169,7 @@ def list_serial_ports():
 class NomadManagerApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("NOMAD TNC Manager (v5.0.0-dev)")
+        self.title("NOMAD TNC Manager (v5.1.2)")
         self.geometry("840x600")
         self.minsize(780, 540)
 
@@ -672,7 +672,16 @@ class NomadManagerApp(tk.Tk):
                                     self.cobs_buf.clear()
                                     if dec and len(dec) >= 4 and crc8_calc(dec[:-1]) == dec[-1]:
                                         ch, pay = dec[0], dec[3:-1]
-                                        if ch == CH_CLI:
+                                        if ch == CH_MGMT:
+                                            if len(pay) >= 3 and pay[0] == MGMT_CREDIT:
+                                                credit = pay[1] | (pay[2] << 8)
+                                                paused = (credit == 0)
+                                                if paused != self.mux_data_paused:
+                                                    self.mux_data_paused = paused
+                                                    self.after(0, lambda p=paused, c=credit: self._append_console(
+                                                        f"[MUX] DATA flow {'PAUSED' if p else 'RESUMED'} (credit={c})\n"
+                                                    ))
+                                        elif ch == CH_CLI:
                                             self.rx_buf += pay.decode("utf-8", errors="replace")
                                             while "\n" in self.rx_buf:
                                                 line, self.rx_buf = self.rx_buf.split("\n", 1)

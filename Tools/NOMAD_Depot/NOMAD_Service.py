@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NOMAD Service (v5.0.13+) — Full TNC Configuration, Diagnostics & DMUX Bridge.
+NOMAD Service (v5.1.4) — Full TNC Configuration, Diagnostics & DMUX Bridge.
 Requires NOMAD firmware v5.0.13 or newer for RNDIS IP/Ports, PTT timers,
 VERSTR, and CWID policy commands.
 """
@@ -25,6 +25,7 @@ MGMT_KEEPALIVE = 0x02
 MGMT_OFF       = 0x03
 MGMT_TCP_CONN  = 0x04
 MGMT_TCP_DISC  = 0x05
+MGMT_CREDIT    = 0x06
 MGMT_PONG      = 0x7F
 
 FLAG_SINGLE = 0x05
@@ -168,6 +169,7 @@ class MuxBridge:
         self.data_port = 8301
         self.kiss_port = 8302
         self.kiss_vara_port = 8100
+        self.data_paused = False
 
     def start(self, host: str, cmd_p: int, data_p: int, kiss_p: int, kiss_vara_p: int):
         if self.running:
@@ -175,6 +177,7 @@ class MuxBridge:
         self.cmd_port, self.data_port, self.kiss_port, self.kiss_vara_port = cmd_p, data_p, kiss_p, kiss_vara_p
         self.port_to_ch = {cmd_p: CH_CMD, data_p: CH_DATA, kiss_p: CH_KISS, kiss_vara_p: CH_KISS}
         self.running = True
+        self.data_paused = False
         self.rx_frame.clear()
         self.send_mux(CH_MGMT, bytes([MGMT_HELLO]))
         for p in sorted(set(self.port_to_ch.keys())):
@@ -253,6 +256,8 @@ class MuxBridge:
                     except Exception:
                         pass
                 self.clients[port] = cli
+            if port == self.data_port:
+                self.data_paused = False
             self.send_mux(CH_MGMT, bytes([MGMT_TCP_CONN, port & 0xFF, (port >> 8) & 0xFF]))
             self.log(f"[MUX] TCP :{port} connected")
             threading.Thread(target=self._tcp_rx_loop, args=(port, cli), daemon=True).start()
@@ -261,6 +266,9 @@ class MuxBridge:
         ch = self.port_to_ch[port]
         cli.settimeout(0.5)
         while self.running:
+            if ch == CH_DATA and self.data_paused:
+                time.sleep(0.02)
+                continue
             try:
                 data = cli.recv(1024)
                 if not data:
@@ -310,6 +318,14 @@ class MuxBridge:
                         self.rx_frame.clear()
 
     def _dispatch(self, ch: int, payload: bytes):
+        if ch == CH_MGMT:
+            if len(payload) >= 3 and payload[0] == MGMT_CREDIT:
+                credit = payload[1] | (payload[2] << 8)
+                paused = (credit == 0)
+                if paused != self.data_paused:
+                    self.data_paused = paused
+                    self.log(f"[MUX] DATA flow {'PAUSED' if paused else 'RESUMED'} (credit={credit})")
+            return
         if ch == CH_CLI:
             self.cli_cb(payload.decode("utf-8", errors="replace"))
         elif ch in (CH_CMD, CH_DATA, CH_KISS):
@@ -327,13 +343,14 @@ class MuxBridge:
 class NomadServiceApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("NOMAD Service (v5.0.13+)")
+        self.root.title("NOMAD Service (v5.1.4)")
         self.root.geometry("980x700")
 
         self.cdc_link = SerialLink()
         self.dmux_link = SerialLink()
         self.bridge = MuxBridge(self.dmux_link, self.log_dmux, self.log_dmux_raw)
         self.cdc_history = []
+        self.cdc_mini_logs = []
 
         self._build_top_bar()
         self._build_tabs()
@@ -450,6 +467,7 @@ class NomadServiceApp:
         self.ver_2g_custom_var = tk.StringVar(value="NOMAD 2G v5.0.13")
         ttk.Entry(r_2g, textvariable=self.ver_2g_custom_var, width=22).pack(side="left", padx=4)
         ttk.Button(r_2g, text="Save 2G", command=self.save_ver_2g).pack(side="left", padx=4)
+        self._add_cdc_mini_console(self.tab_cdc)
 
     def _build_tab_dmux(self):
         f_top = ttk.LabelFrame(self.tab_dmux, text="MUX Bridge & Local TCP Demux", padding=8)
@@ -498,7 +516,10 @@ class NomadServiceApp:
         self.dmux_cmd_entry = ttk.Entry(r4)
         self.dmux_cmd_entry.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.dmux_cmd_entry.bind("<Return>", lambda e: self.send_dmux_cli())
-        ttk.Button(r4, text="Send", command=self.send_dmux_cli).pack(side="left")
+        ttk.Button(r4, text="Send", command=self.send_dmux_cli).pack(side="left", padx=(0, 4))
+        ttk.Button(r4, text="Select All", command=lambda: self.select_all_text(self.dmux_log)).pack(side="left", padx=(0, 2))
+        ttk.Button(r4, text="Copy", command=lambda: self.copy_text(self.dmux_log)).pack(side="left", padx=(0, 2))
+        ttk.Button(r4, text="Clear", command=lambda: self.dmux_log.delete("1.0", "end")).pack(side="left")
 
     def _build_tab_station(self):
         f1 = ttk.LabelFrame(self.tab_station, text="Station Identity", padding=8)
@@ -519,11 +540,14 @@ class NomadServiceApp:
             ("UNATTENDED:", "UNATTENDED", ("OFF", "ON")),
             ("BBS:", "BBS", ("OFF", "AUTO", "ON")),
             ("CW ID:", "CWID", ("OFF", "AUTO")),
+            ("GPS -> CDC:", "GPSserial", ("OFF", "SUM", "ON")),
         ]:
             row = ttk.Frame(f2); row.pack(fill="x", pady=2)
             ttk.Label(row, text=label, width=14).pack(side="left")
             for o in opts:
-                ttk.Button(row, text=o, width=8, command=lambda c=cmd, v=o: self.send_cdc(f"{c} {v}")).pack(side="left", padx=3)
+                lbl = o if o else "Status"
+                full_cmd = f"{cmd} {o}".strip()
+                ttk.Button(row, text=lbl, width=8, command=lambda c=full_cmd: self.send_cdc(c)).pack(side="left", padx=3)
 
         f3 = ttk.LabelFrame(self.tab_station, text="Audio Gains (0..20) & BUSY Squelch", padding=8)
         f3.pack(fill="x", pady=4)
@@ -547,6 +571,7 @@ class NomadServiceApp:
         self.busy_db_var = tk.StringVar(value="-46")
         ttk.Entry(r_b, textvariable=self.busy_db_var, width=6).pack(side="left", padx=(10, 3))
         ttk.Button(r_b, text="Set dBFS", command=lambda: self.send_cdc(f"BUSY {self.busy_db_var.get().strip()}")).pack(side="left", padx=3)
+        self._add_cdc_mini_console(self.tab_station)
 
     def _build_tab_rndis(self):
         f1 = ttk.LabelFrame(self.tab_rndis, text="RNDIS IPv4 Configuration (Teensy EEPROM)", padding=8)
@@ -581,12 +606,44 @@ class NomadServiceApp:
         ttk.Button(f3, text="TEST NET", command=lambda: self.send_cdc("TEST NET")).pack(side="left", padx=4)
         ttk.Button(f3, text="PING HOST", command=lambda: self.send_cdc("PING HOST")).pack(side="left", padx=4)
         ttk.Button(f3, text="Reset Defaults (NET RESET)", command=lambda: self.send_cdc("NET RESET")).pack(side="right", padx=4)
+        self._add_cdc_mini_console(self.tab_rndis)
+
+    def _add_cdc_mini_console(self, parent):
+        f = ttk.LabelFrame(parent, text="USB CDC Response / Log", padding=4)
+        f.pack(fill="both", expand=True, pady=(6, 0))
+        bar = ttk.Frame(f)
+        bar.pack(fill="x", pady=(0, 2))
+        txt = tk.Text(f, height=8, bg="#101418", fg="#d8e2ec", font=("Consolas", 9))
+        ttk.Button(bar, text="Clear", command=self.clear_cdc_logs).pack(side="right", padx=(2, 0))
+        ttk.Button(bar, text="Copy", command=lambda w=txt: self.copy_text(w)).pack(side="right", padx=2)
+        ttk.Button(bar, text="Select All", command=lambda w=txt: self.select_all_text(w)).pack(side="right", padx=2)
+        txt.pack(fill="both", expand=True)
+        self.cdc_mini_logs.append(txt)
+
+    def select_all_text(self, w: tk.Text):
+        w.tag_add("sel", "1.0", "end-1c")
+        w.focus_set()
+
+    def copy_text(self, w: tk.Text):
+        try:
+            data = w.get("sel.first", "sel.last")
+        except tk.TclError:
+            data = w.get("1.0", "end-1c")
+        self.root.clipboard_clear()
+        self.root.clipboard_append(data)
+
+    def clear_cdc_logs(self):
+        self.cdc_log.delete("1.0", "end")
+        for w in self.cdc_mini_logs:
+            w.delete("1.0", "end")
 
     def _build_tab_console(self):
         bar = ttk.Frame(self.tab_console); bar.pack(fill="x", pady=(0, 4))
         for txt, cmd in [("S (Status)", "S"), ("VER", "VER"), ("DBG ON", "DBG ON"), ("DBG OFF", "DBG OFF"), ("SHOWLOG", "SHOWLOG"), ("?", "?"), ("???", "???")]:
             ttk.Button(bar, text=txt, command=lambda c=cmd: self.send_cdc(c)).pack(side="left", padx=2)
-        ttk.Button(bar, text="Clear", command=lambda: self.cdc_log.delete("1.0", "end")).pack(side="right", padx=2)
+        ttk.Button(bar, text="Clear", command=self.clear_cdc_logs).pack(side="right", padx=2)
+        ttk.Button(bar, text="Copy", command=lambda: self.copy_text(self.cdc_log)).pack(side="right", padx=2)
+        ttk.Button(bar, text="Select All", command=lambda: self.select_all_text(self.cdc_log)).pack(side="right", padx=2)
 
         self.cdc_log = tk.Text(self.tab_console, bg="#101418", fg="#d8e2ec", font=("Consolas", 9))
         self.cdc_log.pack(fill="both", expand=True)
@@ -710,6 +767,9 @@ class NomadServiceApp:
     def log_cdc(self, text: str):
         self.cdc_log.insert("end", text)
         self.cdc_log.see("end")
+        for w in self.cdc_mini_logs:
+            w.insert("end", text)
+            w.see("end")
 
     def log_dmux(self, msg: str):
         self.root.after(0, lambda: (self.dmux_log.insert("end", msg + "\n"), self.dmux_log.see("end")))

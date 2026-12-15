@@ -4,10 +4,11 @@ Add-Type -AssemblyName System.Drawing
 
 $script:port = $null
 $script:rxBuffer = New-Object System.Text.StringBuilder
+$script:muxDataPaused = $false
 
 # --- Main Form ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "NOMAD TNC Manager (v5.0.0-dev)"
+$form.Text = "NOMAD TNC Manager (v5.1.2)"
 $form.Size = New-Object System.Drawing.Size(900, 580)
 $form.MinimumSize = New-Object System.Drawing.Size(860, 540)
 $form.StartPosition = "CenterScreen"
@@ -395,6 +396,7 @@ function Start-MuxBridge {
     $script:cobsRx.Clear()
     $script:rxBuffer.Clear() | Out-Null
     $script:muxActive = $true
+    $script:muxDataPaused = $false
     $script:muxLastKa = [DateTime]::UtcNow
     $timer.Interval = 15
     $btnMux.Text = "Stop MUX"
@@ -417,6 +419,7 @@ function Stop-MuxBridge {
     if (-not $script:muxActive) { return }
     try { Send-MuxFrame 0x00 ([byte[]]@(0x03)) } catch { }
     $script:muxActive = $false
+    $script:muxDataPaused = $false
     $timer.Interval = 50
     foreach ($k in @($script:tcpClients.Keys)) {
         try { $script:tcpClients[$k].Close() } catch { }
@@ -567,6 +570,18 @@ $timer.Add_Tick({
                                 $script:cobsRx.Clear()
                                 if ($dec -and $dec.Length -ge 4 -and (Get-Crc8 $dec ($dec.Length - 1)) -eq $dec[$dec.Length - 1]) {
                                     $ch = $dec[0]
+                                    if ($ch -eq 0x00) {
+                                        if ($dec.Length -ge 7 -and $dec[3] -eq 0x06) {
+                                            $credit = [int]$dec[4] -bor ([int]$dec[5] -shl 8)
+                                            $paused = ($credit -eq 0)
+                                            if ($paused -ne $script:muxDataPaused) {
+                                                $script:muxDataPaused = $paused
+                                                $stateStr = if ($paused) { "PAUSED" } else { "RESUMED" }
+                                                $txtConsole.AppendText("[MUX] DATA flow $stateStr (credit=$credit)`r`n")
+                                            }
+                                        }
+                                        continue
+                                    }
                                     $pLen = $dec.Length - 4
                                     $pay = New-Object byte[] $pLen
                                     if ($pLen -gt 0) { [Array]::Copy($dec, 3, $pay, 0, $pLen) }
@@ -617,6 +632,7 @@ $timer.Add_Tick({
                         $old = $script:tcpClients[$p]
                         if ($old) { try { $old.Close() } catch { } }
                         $script:tcpClients[$p] = $c
+                        if ($p -eq 8301) { $script:muxDataPaused = $false }
                         Send-MuxFrame 0x00 ([byte[]]@(0x04, ($p -band 0xFF), (($p -shr 8) -band 0xFF)))
                         $txtConsole.AppendText("[MUX TCP :$p] Client connected`r`n")
                     }
@@ -624,11 +640,13 @@ $timer.Add_Tick({
                     if ($c) {
                         $availTcp = $c.Available
                         if ($availTcp -gt 0) {
-                            $tbuf = New-Object byte[] ([Math]::Min(2048, $availTcp))
-                            $rn = $c.GetStream().Read($tbuf, 0, $tbuf.Length)
-                            if ($rn -gt 0) {
-                                if ($rn -lt $tbuf.Length) { $sub = New-Object byte[] $rn; [Array]::Copy($tbuf, 0, $sub, 0, $rn); $tbuf = $sub }
-                                Send-MuxFrame ([byte]$script:tcpPortToCh[$p]) $tbuf
+                            if (-not ($p -eq 8301 -and $script:muxDataPaused)) {
+                                $tbuf = New-Object byte[] ([Math]::Min(2048, $availTcp))
+                                $rn = $c.GetStream().Read($tbuf, 0, $tbuf.Length)
+                                if ($rn -gt 0) {
+                                    if ($rn -lt $tbuf.Length) { $sub = New-Object byte[] $rn; [Array]::Copy($tbuf, 0, $sub, 0, $rn); $tbuf = $sub }
+                                    Send-MuxFrame ([byte]$script:tcpPortToCh[$p]) $tbuf
+                                }
                             }
                         } elseif (-not $c.Connected -or ($c.Client.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead) -and $c.Available -eq 0)) {
                             try { $c.Close() } catch { }
